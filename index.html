@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="sv">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>FotbollsKollen</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #0a1914;
+  color: #f3fff7;
+  font: 16px Arial,sans-serif;
+}
+
+header {
+  padding: 28px 15px;
+  text-align: center;
+  background: #124b34;
+  border-bottom: 4px solid #48ee99;
+}
+
+h1 {
+  color: #62ffad;
+  margin: 5px 0;
+}
+
+main {
+  max-width: 600px;
+  margin: auto;
+  padding: 16px;
+}
+
+.card {
+  background: #19362b;
+  padding: 19px;
+  border-radius: 15px;
+  margin-bottom: 15px;
+}
+
+h2 {
+  color: #62ffad;
+  font-size: 20px;
+}
+
+label {
+  display: block;
+  margin: 12px 0 5px;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  background: #0b2419;
+  color: white;
+  border: 1px solid #62947a;
+  border-radius: 9px;
+  font-size: 17px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 9px;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 12px;
+  background: #62ffad;
+  color: #082b19;
+  border: 0;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+button.alt {
+  background: #315e4a;
+  color: white;
+}
+
+.result {
+  padding: 12px;
+  margin-top: 10px;
+  background: #0d281e;
+  border-radius: 10px;
+}
+
+.winner {
+  border: 2px solid #62ffad;
+}
+
+.big {
+  font-size: 24px;
+  color: #62ffad;
+  font-weight: bold;
+}
+
+.muted {
+  font-size: 13px;
+  color: #c3dbcd;
+  line-height: 1.5;
+}
+
+.error {
+  color: #ffaaaa;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div style="font-size:42px">⚽</div>
+  <h1>FOTBOLLSKOLLEN</h1>
+  <div>ODDS • SANNOLIKHET • SEEDING</div>
+</header>
+
+<main>
+
+<div class="card">
+
+  <h2>⚽ Matchen</h2>
+
+  <label>Hemmalag</label>
+  <input id="home" placeholder="Skriv hemmalag">
+
+  <label>Bortalag</label>
+  <input id="away" placeholder="Skriv bortalag">
+
+  <h2>💰 Odds</h2>
+
+  <div class="row">
+
+    <div>
+      <label>1</label>
+      <input id="one" placeholder="Odds" inputmode="decimal">
+    </div>
+
+    <div>
+      <label>X</label>
+      <input id="draw" placeholder="Odds" inputmode="decimal">
+    </div>
+
+    <div>
+      <label>2</label>
+      <input id="two" placeholder="Odds" inputmode="decimal">
+    </div>
+
+  </div>
+
+  <button type="button" id="calculate">
+    📊 Analysera & seeda
+  </button>
+
+  <button type="button" id="simulate" class="alt">
+    🎲 Simulera 100 000
+  </button>
+
+</div>
+
+<div class="card">
+  <h2>🏆 Analys och seeding</h2>
+
+  <div id="results">
+    <p class="muted">
+      Fyll i lag och odds och tryck på Analysera & seeda.
+    </p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>🎲 Simulering</h2>
+
+  <div id="simulation">
+    Tryck på Simulera för att visa utfall.
+  </div>
+</div>
+
+<div class="card">
+  <p class="muted">
+    Beräkningarna utgår enbart från odds.
+    Simulering ger ingen ytterligare prognosinformation
+    och kan inte garantera rätt resultat.
+  </p>
+</div>
+
+</main>
+
+<script>
+(function(){
+
+  function get(id){
+    return document.getElementById(id);
+  }
+
+  function num(id){
+    var s=get(id).value.trim().replace(',','.');
+    return s===''?NaN:Number(s);
+  }
+
+  function pct(n){
+    return (n*100).toFixed(2).replace('.',',')+' %';
+  }
+
+  function safe(s){
+    return String(s).replace(/[&<>"']/g,function(c){
+      return {
+        '&':'&',
+        '<':'<',
+        '>':'>',
+        '"':'"',
+        "'":'''
+      }[c];
+    });
+  }
+
+  function calculate(){
+
+    if(
+      !get('home').value.trim() ||
+      !get('away').value.trim()
+    ){
+      get('results').textContent=
+        'Ange både hemmalag och bortalag.';
+      return null;
+    }
+
+    var o=[
+      num('one'),
+      num('draw'),
+      num('two')
+    ];
+
+    if(o.some(function(v){
+      return !isFinite(v)||v<=1;
+    })){
+      get('results').textContent=
+        'Ange tre giltiga odds större än 1.';
+      return null;
+    }
+
+    var a=o.map(function(v){
+      return 1/v;
+    });
+
+    var sum=a[0]+a[1]+a[2];
+
+    var p=a.map(function(v){
+      return v/sum;
+    });
+
+    var names=[
+      get('home').value,
+      'Oavgjort',
+      get('away').value
+    ];
+
+    var signs=['1','X','2'];
+
+    var order=[0,1,2].sort(function(x,y){
+      return p[y]-p[x];
+    });
+
+    var html='';
+
+    order.forEach(function(i,k){
+
+      html+=
+        '<div class="result '+
+        (k===0?'winner':'')+
+        '">'+
+        '<strong>'+
+        (k+1)+
+        ':a seed: '+
+        safe(names[i])+
+        ' ('+signs[i]+')'+
+        '</strong>'+
+        '<div class="big">'+
+        pct(p[i])+
+        '</div>'+
+        '</div>';
+    });
+
+    html+=
+      '<p>🥇 Huvudtecken: <strong>'+
+      signs[order[0]]+
+      '</strong></p>';
+
+    get('results').innerHTML=html;
+
+    return {
+      p:p,
+      names:names,
+      signs:signs
+    };
+  }
+
+  function simulate(){
+
+    var data=calculate();
+
+    if(!data)return;
+
+    var counts=[0,0,0];
+    var p=data.p;
+
+    for(var i=0;i<100000;i++){
+
+      var r=Math.random();
+
+      counts[
+        r<p[0]?0:r<p[0]+p[1]?1:2
+      ]++;
+    }
+
+    var order=[0,1,2].sort(function(x,y){
+      return counts[y]-counts[x];
+    });
+
+    var html='';
+
+    order.forEach(function(i,k){
+
+      html+=
+        '<div class="result '+
+        (k===0?'winner':'')+
+        '">'+
+        '<strong>'+
+        safe(data.names[i])+
+        ' ('+data.signs[i]+')'+
+        '</strong>'+
+        '<div class="big">'+
+        pct(counts[i]/100000)+
+        '</div>'+
+        '<div>'+
+        counts[i]+
+        ' av 100 000'+
+        '</div>'+
+        '</div>';
+    });
+
+    get('simulation').innerHTML=html;
+  }
+
+  get('calculate').onclick=calculate;
+  get('simulate').onclick=simulate;
+
+})();
+</script>
+
+</body>
+</html>
